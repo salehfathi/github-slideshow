@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Math Solution Grader</title>
+    <style>
+      :root {
+        --bg: #f5f7fb;
+        --card: #ffffff;
+        --ink: #1f2430;
+        --muted: #6b7280;
+        --line: #e3e7ee;
+        --brand: #3b5bdb;
+        --brand-ink: #ffffff;
+        --good: #2f9e44;
+        --bad: #e03131;
+        --warn: #f08c00;
+        --shadow: 0 1px 3px rgba(20, 30, 60, 0.08), 0 8px 24px rgba(20, 30, 60, 0.06);
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.5;
+      }
+      header {
+        padding: 28px 20px 8px;
+        max-width: 1080px;
+        margin: 0 auto;
+      }
+      header h1 { margin: 0 0 4px; font-size: 26px; }
+      header p { margin: 0; color: var(--muted); }
+      main {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 16px 20px 60px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+        align-items: start;
+      }
+      @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        box-shadow: var(--shadow);
+        padding: 20px;
+      }
+      h2 { font-size: 17px; margin: 0 0 14px; }
+      label { display: block; font-weight: 600; font-size: 13px; margin: 14px 0 6px; }
+      .hint { font-weight: 400; color: var(--muted); }
+      input[type="text"], textarea {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        font: inherit;
+        background: #fbfcfe;
+      }
+      textarea { resize: vertical; min-height: 64px; }
+      input:focus, textarea:focus { outline: 2px solid var(--brand); border-color: transparent; }
+
+      .drop {
+        border: 2px dashed var(--line);
+        border-radius: 12px;
+        padding: 18px;
+        text-align: center;
+        color: var(--muted);
+        cursor: pointer;
+        transition: border-color .15s, background .15s;
+      }
+      .drop:hover, .drop.drag { border-color: var(--brand); background: #f3f6ff; }
+      .drop img { max-width: 100%; max-height: 260px; border-radius: 8px; margin-top: 8px; }
+
+      .path-row, .step-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: flex-start; }
+      .path-row textarea { flex: 1; }
+      .step-row input[type="text"] { flex: 1; }
+      .step-row .pts { width: 92px; flex: none; }
+      .icon-btn {
+        border: 1px solid var(--line);
+        background: #fff;
+        border-radius: 8px;
+        width: 38px; height: 38px;
+        cursor: pointer;
+        font-size: 18px;
+        color: var(--muted);
+        flex: none;
+      }
+      .icon-btn:hover { border-color: var(--bad); color: var(--bad); }
+      .add-btn {
+        background: none;
+        border: 1px dashed var(--line);
+        color: var(--brand);
+        border-radius: 8px;
+        padding: 8px 12px;
+        cursor: pointer;
+        font: inherit;
+        font-weight: 600;
+      }
+      .add-btn:hover { border-color: var(--brand); background: #f3f6ff; }
+
+      .total-line { color: var(--muted); font-size: 13px; margin-top: 6px; }
+
+      .grade-btn {
+        margin-top: 18px;
+        width: 100%;
+        background: var(--brand);
+        color: var(--brand-ink);
+        border: none;
+        border-radius: 10px;
+        padding: 13px;
+        font-size: 16px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .grade-btn:disabled { opacity: .55; cursor: default; }
+
+      .empty { color: var(--muted); text-align: center; padding: 40px 10px; }
+      .score-band {
+        display: flex; align-items: baseline; gap: 12px;
+        padding: 14px 16px; border-radius: 12px; background: #f3f6ff; margin-bottom: 14px;
+      }
+      .score-band .big { font-size: 34px; font-weight: 800; }
+      .score-band .pct { color: var(--muted); font-weight: 600; }
+      .chip {
+        display: inline-block; padding: 3px 10px; border-radius: 999px;
+        font-size: 12px; font-weight: 700; letter-spacing: .02em;
+      }
+      .chip.none { background: #e6fcf5; color: var(--good); }
+      .chip.err { background: #fff0f0; color: var(--bad); }
+      .feedback {
+        background: #fffbeb; border: 1px solid #ffe8a3; color: #7a5b00;
+        padding: 12px 14px; border-radius: 10px; margin: 14px 0; font-size: 15px;
+      }
+      .diverge {
+        background: #fff5f5; border: 1px solid #ffd0d0; color: #8a1f1f;
+        padding: 12px 14px; border-radius: 10px; margin: 14px 0; font-size: 14px;
+      }
+      table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; }
+      th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+      th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+      td.pts { white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
+      .ok { color: var(--good); font-weight: 700; }
+      .no { color: var(--bad); font-weight: 700; }
+      details { margin-top: 14px; }
+      summary { cursor: pointer; font-weight: 600; color: var(--muted); font-size: 13px; }
+      pre.transcript {
+        white-space: pre-wrap; background: #f8fafc; border: 1px solid var(--line);
+        border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-top: 8px;
+      }
+      .error-box { background: #fff0f0; border: 1px solid #ffc9c9; color: var(--bad); padding: 12px 14px; border-radius: 10px; }
+      .spinner {
+        width: 22px; height: 22px; border: 3px solid var(--line); border-top-color: var(--brand);
+        border-radius: 50%; animation: spin .8s linear infinite; display: inline-block; vertical-align: middle;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Math Solution Grader</h1>
+      <p>Upload a photo of a student's handwritten solution, set your answer key and rubric, and let Claude read the work, find where it diverges, classify the error, and score it.</p>
+    </header>
+
+    <main>
+      <!-- INPUT -->
+      <section class="card">
+        <h2>1 · The student's work</h2>
+        <div id="drop" class="drop">
+          <div id="dropText">Click to upload or drop a photo here (PNG, JPG, GIF, WebP)</div>
+          <img id="preview" alt="" hidden />
+        </div>
+        <input type="file" id="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden />
+
+        <h2 style="margin-top:22px">2 · Answer key</h2>
+        <label>Problem <span class="hint">(optional)</span></label>
+        <textarea id="problem" placeholder="e.g. Solve for x:  3(x − 4) = 2x + 5"></textarea>
+
+        <label>Correct final answer</label>
+        <input type="text" id="answer" placeholder="e.g. x = 17" />
+
+        <label>Acceptable solution paths <span class="hint">(2–3 recommended)</span></label>
+        <div id="paths"></div>
+        <button class="add-btn" id="addPath" type="button">+ Add path</button>
+
+        <h2 style="margin-top:22px">3 · Rubric &amp; points per step</h2>
+        <div id="steps"></div>
+        <button class="add-btn" id="addStep" type="button">+ Add step</button>
+        <div class="total-line" id="totalLine">Total: 0 points across 0 steps</div>
+
+        <button class="grade-btn" id="grade" type="button">Grade solution</button>
+      </section>
+
+      <!-- OUTPUT -->
+      <section class="card">
+        <h2>Result</h2>
+        <div id="result"><div class="empty">Fill in the answer key and grade a solution to see the breakdown here.</div></div>
+      </section>
+    </main>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+      let imageDataUrl = null;
+
+      // ---- Image upload ----
+      const drop = $("drop"), fileInput = $("file"), preview = $("preview"), dropText = $("dropText");
+      drop.addEventListener("click", () => fileInput.click());
+      ["dragover", "dragenter"].forEach((e) =>
+        drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.add("drag"); }));
+      ["dragleave", "drop"].forEach((e) =>
+        drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.remove("drag"); }));
+      drop.addEventListener("drop", (ev) => { if (ev.dataTransfer.files[0]) loadImage(ev.dataTransfer.files[0]); });
+      fileInput.addEventListener("change", () => { if (fileInput.files[0]) loadImage(fileInput.files[0]); });
+
+      function loadImage(file) {
+        if (!file.type.startsWith("image/")) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          imageDataUrl = reader.result;
+          preview.src = imageDataUrl;
+          preview.hidden = false;
+          dropText.textContent = file.name + " — click to replace";
+        };
+        reader.readAsDataURL(file);
+      }
+
+      // ---- Paths ----
+      const pathsEl = $("paths");
+      function addPath(value = "") {
+        const row = document.createElement("div");
+        row.className = "path-row";
+        const ta = document.createElement("textarea");
+        ta.placeholder = "Describe one acceptable way to reach the answer, step by step.";
+        ta.value = value;
+        const del = document.createElement("button");
+        del.className = "icon-btn"; del.textContent = "×"; del.title = "Remove path";
+        del.onclick = () => row.remove();
+        row.append(ta, del);
+        pathsEl.appendChild(row);
+      }
+      $("addPath").onclick = () => addPath();
+
+      // ---- Steps ----
+      const stepsEl = $("steps");
+      function addStep(description = "", points = "") {
+        const row = document.createElement("div");
+        row.className = "step-row";
+        const desc = document.createElement("input");
+        desc.type = "text"; desc.placeholder = "What this step should show"; desc.value = description;
+        const pts = document.createElement("input");
+        pts.type = "number"; pts.min = "0"; pts.step = "0.5"; pts.className = "pts";
+        pts.placeholder = "pts"; pts.value = points; pts.oninput = updateTotal;
+        const del = document.createElement("button");
+        del.className = "icon-btn"; del.textContent = "×"; del.title = "Remove step";
+        del.onclick = () => { row.remove(); updateTotal(); };
+        row.append(desc, pts, del);
+        stepsEl.appendChild(row);
+        updateTotal();
+      }
+      $("addStep").onclick = () => addStep();
+
+      function readSteps() {
+        return [...stepsEl.querySelectorAll(".step-row")].map((r) => {
+          const [desc, pts] = r.querySelectorAll("input");
+          return { description: desc.value.trim(), points: parseFloat(pts.value) };
+        });
+      }
+      function updateTotal() {
+        const s = readSteps().filter((x) => x.description && Number.isFinite(x.points));
+        const total = s.reduce((a, b) => a + b.points, 0);
+        $("totalLine").textContent = `Total: ${total} point${total === 1 ? "" : "s"} across ${s.length} step${s.length === 1 ? "" : "s"}`;
+      }
+
+      // Seed with sensible starting rows.
+      addPath(); addPath();
+      addStep("", ""); addStep("", ""); addStep("", "");
+
+      // ---- Grade ----
+      $("grade").addEventListener("click", grade);
+      async function grade() {
+        const btn = $("grade"), result = $("result");
+        if (!imageDataUrl) return showError("Please upload a photo of the student's work.");
+        const answer = $("answer").value.trim();
+        if (!answer) return showError("Please enter the correct answer.");
+        const solutionPaths = [...pathsEl.querySelectorAll("textarea")].map((t) => t.value.trim()).filter(Boolean);
+        if (!solutionPaths.length) return showError("Please add at least one acceptable solution path.");
+        const rubric = readSteps().filter((s) => s.description && Number.isFinite(s.points));
+        if (!rubric.length) return showError("Please add at least one rubric step with points.");
+
+        btn.disabled = true;
+        result.innerHTML = '<div class="empty"><span class="spinner"></span><div style="margin-top:10px">Reading the handwriting and grading…</div></div>';
+
+        try {
+          const resp = await fetch("/api/grade", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              imageDataUrl,
+              problem: $("problem").value.trim(),
+              correctAnswer: answer,
+              solutionPaths,
+              rubric,
+            }),
+          });
+          const data = await resp.json();
+          if (!resp.ok) throw new Error(data.error || "Grading failed.");
+          render(data.grade);
+        } catch (e) {
+          showError(e.message);
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      function showError(msg) {
+        $("result").innerHTML = `<div class="error-box">${escapeHtml(msg)}</div>`;
+      }
+
+      function render(g) {
+        const possible = g.total_points_possible || 0;
+        const awarded = g.total_points_awarded || 0;
+        const pct = possible > 0 ? Math.round((awarded / possible) * 100) : 0;
+        const isNone = g.error_classification === "none";
+
+        const rows = (g.steps || []).map((s) => `
+          <tr>
+            <td>${s.step_number}</td>
+            <td>
+              <div>${escapeHtml(s.rubric_description)}</div>
+              <div class="hint" style="margin-top:2px">${escapeHtml(s.student_work)}</div>
+            </td>
+            <td>${s.is_correct ? '<span class="ok">✓</span>' : '<span class="no">✗</span>'}</td>
+            <td class="pts">${fmt(s.points_awarded)} / ${fmt(s.points_possible)}</td>
+          </tr>`).join("");
+
+        const diverge = g.divergence && g.divergence.occurred
+          ? `<div class="diverge"><strong>Diverges at step ${g.divergence.step_number}:</strong> ${escapeHtml(g.divergence.explanation)}</div>`
+          : `<div class="diverge" style="background:#e6fcf5;border-color:#63e6be;color:#0b7285"><strong>No divergence:</strong> ${escapeHtml((g.divergence && g.divergence.explanation) || "The student followed an acceptable path throughout.")}</div>`;
+
+        $("result").innerHTML = `
+          <div class="score-band">
+            <span class="big">${fmt(awarded)} / ${fmt(possible)}</span>
+            <span class="pct">${pct}%</span>
+            <span style="margin-left:auto" class="chip ${isNone ? "none" : "err"}">${escapeHtml(g.error_classification)}</span>
+          </div>
+          <div class="feedback">💬 ${escapeHtml(g.feedback)}</div>
+          ${diverge}
+          <table>
+            <thead><tr><th>#</th><th>Step</th><th>OK</th><th>Points</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+          <details>
+            <summary>Show what Claude read from the handwriting</summary>
+            <pre class="transcript">${escapeHtml(g.transcription)}</pre>
+          </details>`;
+      }
+
+      function fmt(n) {
+        const v = Number(n);
+        return Number.isInteger(v) ? String(v) : v.toFixed(1);
+      }
+      function escapeHtml(str) {
+        return String(str ?? "").replace(/[&<>"']/g, (c) =>
+          ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      }
+    </script>
+  </body>
+</html>
