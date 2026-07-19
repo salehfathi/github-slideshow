@@ -10,10 +10,16 @@ point values per rubric step, and Claude will:
 - **Score against your point values**, giving follow-through (method) credit for later steps that are correct given the student's own earlier mistake.
 - **Write one sentence** of specific, encouraging feedback.
 
+You can also:
+
+- **Start from an example** — one-click presets fill the problem, answer, acceptable paths, and rubric (linear equation, distributing a negative, order of operations).
+- **Grade a whole set at once** — upload multiple photos and grade them all against the same answer key; each is scored independently with live progress.
+- **Download reports** — export a self-contained HTML report per submission, or one combined report for the whole batch (open in a browser, print to PDF if you like).
+
 ## How it works
 
-- `server.js` — an Express server that serves the frontend and exposes `POST /api/grade`. It sends the photo and your answer key to Claude (`claude-opus-4-8`) using vision, adaptive thinking, and **structured outputs**, so the grade always comes back as validated JSON.
-- `public/index.html` — a single-page frontend (no build step) for entering the answer key, rubric, and photo, and viewing the graded breakdown.
+- `server.js` — an Express server that serves the frontend and exposes `POST /api/grade`. It sends one photo and your answer key to Claude (`claude-opus-4-8`) using vision, adaptive thinking, and **structured outputs**, so the grade always comes back as validated JSON.
+- `public/index.html` — a single-page frontend (no build step) for entering the answer key and rubric, uploading photos, and viewing the graded breakdown. Batch grading runs as sequential `POST /api/grade` calls from the browser, so you get per-photo progress and never hit a request timeout. Report download is generated client-side (no data leaves your machine for that step).
 
 The Anthropic API key stays server-side and is never exposed to the browser.
 
