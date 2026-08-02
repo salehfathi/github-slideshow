@@ -86,32 +86,34 @@ testing for.
 
 ```
 Level 2 · Overshoot
-  Start: -5   Target: +6   Moves: 3
-  Hand:  [ ×(-1) ]  [ +1 ]  [ -3 ]  [ +4 ]
-  Solution: ×(-1) → +5, then +1 → +6
-  Decoys: -3 (walks straight off the line, -8, immediate fall — punishes
-          the "just walk" instinct harder than level 1 did), +4 (looks
-          promising but strands the runner at -1 with no way back in the
-          remaining moves)
+  Start: -5   Target: -3   Moves: 3
+  Hand:  [ ×(-1) ]  [ +4 ]  [ -4 ]  [ -1 ]
+  Solution (exactly 3 cards, order matters): +4 → -1, ×(-1) → +1, -4 → -3
+  Decoy: -1 (walks to -6, right on the edge, and leads nowhere from there)
 ```
 
-A second pass at the same core insight with bigger numbers and a harsher
-decoy, to see whether the "aha" from level 1 actually transfers or was a
-one-off.
+Level 1 can be solved in two moves; level 2 cannot be solved in fewer than
+three, verified by brute-forcing every ordering of every subset of the
+hand. The mirror is no longer the *last* move — it's sandwiched in the
+middle, so the player has to plan a move ahead of it and a move after it,
+not just play the flip and stop.
 
 ```
 Level 3 · Two Mirrors
-  Start: -2   Target: -3   Moves: 3
-  Hand:  [ +5 ]  [ ×(-1) ]  [ ×(-1) ]  [ -1 ]
-  Solution A (2 moves): +5 → +3, then ×(-1) → -3
-  Solution B (3 moves): ×(-1) → +2, ×(-1) → -2 (back to start), then -1 → -3
+  Start: -5   Target: -4   Moves: 3
+  Hand:  [ ×(-1) ]  [ ×(-1) ]  [ -1 ]  [ +3 ]
+  Solution (exactly 3 cards, only one exists): ×(-1) → +5, -1 → +4, ×(-1) → -4
+  Decoy: +3 (goes nowhere useful with only two cards left)
 ```
 
-Two unrelated cards both say `×(−1)` — deliberately. Solution B is a bonus
-insight for a player who tries the flip twice: mirroring twice is the
-identity operation, so the two flips cancel out and only the `−1` card
-actually moves you. Either solution wins; finding both is the "double
-aha."
+Two unrelated cards both say `×(−1)` — deliberately. There is exactly one
+winning line, and it uses *both* of them: flip, nudge by one, flip back.
+A player who tries just one flip, or just the `−1` card, or any two-card
+combination, cannot reach the target — this was checked exhaustively, not
+just by hand. Landing the second flip is the payoff: it's the same
+mirror-across-zero move as level 1, but now the player has to hold the
+whole plan in their head before playing the first card, not discover it
+one move at a time.
 
 ## Rules
 
@@ -137,7 +139,11 @@ aha."
 
 - `×(−1)`, `+1`, and every add-card value across all three levels apply
   correctly against hand-worked arithmetic; all three levels were solved
-  end-to-end headlessly, including level 3's two distinct solutions.
+  end-to-end headlessly.
+- Difficulty is enforced, not just designed: a small brute-force solver
+  (every ordering of every subset of each level's hand) confirms level 1's
+  minimum win is 2 cards, and levels 2 and 3 cannot be won in fewer than 3
+  — there's no accidental one- or two-card shortcut hiding in the decoys.
 - Win, lose-by-moves-exhausted, and reset are all reachable and correct,
   per level.
 - Auto-advance after a win loads the correct next level (and wraps 3 → 1);
