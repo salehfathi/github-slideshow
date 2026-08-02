@@ -22,23 +22,45 @@ menu, no save, and no localisation — see "Cut list" below.
 
 The original production document targeted Unity/URP/WebGL. That toolchain
 isn't available in this environment, so the prototype is built as a single
-self-contained HTML/CSS/JS page instead:
+self-contained HTML/JS page instead, now rendering real 3D geometry with
+[Three.js](https://threejs.org/) rather than the flat CSS diorama the first
+version used:
 
-- **DOM + CSS transforms/animations** stand in for Unity's tween-driven
-  transform and animation curves (§3.5–3.6 of the original doc).
-- **Web Audio oscillators** synthesize the five SFX in-browser (§6) instead
-  of imported audio assets — this keeps the whole prototype to one file with
-  zero external asset dependencies, which is arguably a better fit for a
-  weekend prototype than a Unity project would have been.
-- **CSS gradients/shapes** stand in for the low-poly art pass (§4) — flat
-  colour, chunky silhouettes, a single lit "zero marker," cool/warm ground
-  tint either side of zero.
-- `LevelData` from the original C# contract is a plain JS object at the top
-  of `index.html` — same shape (`startPosition`, `targetPosition`,
+- **A Three.js `WebGLRenderer` scene** stands in for the Unity scene: boxed
+  low-poly tiles, a two-tone cool/warm platform, an emissive zero-marker
+  pillar with its own point light, and an extruded, low-poly runner mesh —
+  matching §4 of the original doc (chunky readable forms, flat-ish shading,
+  a single key light plus a coloured bounce light, a zero marker that's
+  "an art asset that carries a mechanic," not set dressing).
+- **Hand-written tweens** (a small `requestAnimationFrame` helper, no
+  animation library) stand in for Unity's tween-driven transform and
+  `AnimationCurve` work (§3.5–3.6): the walk is a linear step with a bob and
+  squash per tile, the mirror is a genuine parabolic arc that crests exactly
+  over the zero marker (because `to === -from` for every mirror move, the
+  arc's time-midpoint is always x = 0) with a horizontal flip through the
+  arc, and losing plays a drop-and-fade.
+- **A fixed 3/4 perspective camera** (§4.5) that never moves during a move,
+  with a small dolly-in on win and a camera-space nudge on a bad landing —
+  the one deliberate exception the original doc calls out.
+- **Web Audio oscillators** still synthesize all the SFX in-browser (§6)
+  instead of imported audio assets, and the number-line labels are still
+  plain HTML chips, positioned every frame by projecting each tile's 3D
+  world position into screen space — so they stay pinned to the tiles
+  through the camera's push-in/nudge without needing a 3D text mesh.
+- **Three.js itself ships vendored and inlined** directly into `index.html`
+  (r155, UMD build, MIT-licensed — full text in `vendor/THREE_LICENSE.txt`)
+  rather than pulled from a CDN. That keeps the "no build step, no external
+  requests" property of the original prototype: open the file straight from
+  disk, or from a private/offline machine, and it still renders.
+- `LevelData` from the original C# contract is still a plain JS object near
+  the top of `index.html` — same shape (`startPosition`, `targetPosition`,
   `moveLimit`, `lineMin/lineMax`, `hand`), easier to read.
 
-Anything Unity-specific with no web equivalent (ScriptableObjects, ambient
-light baking, ~~ProBuilder~~ meshes) was simply skipped — the artifact that
+The previous flat CSS-only build is kept as `index-2d.html` for reference —
+same game, same levels, no WebGL required.
+
+Anything Unity-specific with no web equivalent (ScriptableObjects, baked
+lightmaps, ProBuilder meshes) was simply skipped — the artifact that
 mattered was the *decision*, not the engine feature, and those decisions are
 preserved below.
 
@@ -143,6 +165,21 @@ level 2.
 
 ## What was verified
 
+- WebGL initializes and renders with zero console errors headlessly
+  (Chromium + `--use-gl=swiftshader`); all three levels were solved
+  end-to-end in the 3D build, including the fall/reset path.
+- The canvas is sized via a `ResizeObserver` on the world container rather
+  than once at load — the hand and HUD are still empty (zero height) at the
+  instant `Scene3D.init()` first runs, so a one-shot size read at startup
+  captured the *wrong* aspect ratio once the cards rendered and the layout
+  shifted; this cropped several tiles off both edges until fixed.
+- Three.js is vendored and inlined as a plain string concatenation, not
+  via `String.prototype.replace(marker, threeSource)` — the naive version
+  silently corrupted the build, because `replace()` treats `$&`/`$1`/etc.
+  in the *replacement* string as special patterns, and three.js's own hex
+  colour parser uses exactly that syntax (`'#$1$1$2$2$3$3'`) as an
+  ordinary string deep in its source. Caught by asserting the file has
+  exactly one `<script>`/`</script>` pair after inlining.
 - `×(−1)`, `+1`, and every add-card value across all three levels apply
   correctly against hand-worked arithmetic; all three levels were solved
   end-to-end headlessly.
