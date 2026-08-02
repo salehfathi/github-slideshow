@@ -99,21 +99,27 @@ middle, so the player has to plan a move ahead of it and a move after it,
 not just play the flip and stop.
 
 ```
-Level 3 · Two Mirrors
-  Start: -5   Target: -4   Moves: 3
-  Hand:  [ ×(-1) ]  [ ×(-1) ]  [ -1 ]  [ +3 ]
-  Solution (exactly 3 cards, only one exists): ×(-1) → +5, -1 → +4, ×(-1) → -4
-  Decoy: +3 (goes nowhere useful with only two cards left)
+Level 3 · Far Side
+  Start: -4   Target: +2   Moves: 3
+  Hand:  [ ×(-1) ]  [ -5 ]  [ +3 ]  [ -3 ]
+  Solution (exactly 3 cards, only one order works): ×(-1) → +4, -5 → -1, +3 → +2
+  Decoy: -3 (played before the flip it falls straight off the line at -7;
+          played after, it strands the runner one move short of the target)
 ```
 
-Two unrelated cards both say `×(−1)` — deliberately. There is exactly one
-winning line, and it uses *both* of them: flip, nudge by one, flip back.
-A player who tries just one flip, or just the `−1` card, or any two-card
-combination, cannot reach the target — this was checked exhaustively, not
-just by hand. Landing the second flip is the payoff: it's the same
-mirror-across-zero move as level 1, but now the player has to hold the
-whole plan in their head before playing the first card, not discover it
-one move at a time.
+An earlier version of this level used two identical `×(−1)` cards and
+required flipping, nudging, and flipping back — mathematically sound (only
+one order reached the target) but it played as a trap: the obvious first
+move for anyone who'd just solved levels 1–2 was to fire off both flips
+back-to-back, which cancels out and wastes two of three moves, making the
+level feel unsolvable in practice even though a solution existed. Level 3
+now keeps the same "flip first" instinct that worked in levels 1–2 and
+rewards it — the flip is still the first move — but the target is far
+enough away that closing the gap takes two more cards instead of one, and
+picking the wrong one first (`−3` before `+3`) or too early is what
+actually punishes you, not the ordering of two identical cards. Confirmed
+solvable and requiring exactly 3 cards by the same brute-force check as
+level 2.
 
 ## Rules
 
