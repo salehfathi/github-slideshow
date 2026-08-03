@@ -28,6 +28,9 @@ export default function Navbar() {
               <Link href="/orders" className="hover:text-ink transition-colors">
                 ORDERS
               </Link>
+              <Link href="/admin" className="hover:text-ink transition-colors">
+                ADMIN
+              </Link>
               <button
                 onClick={() => signOut({ callbackUrl: "/" })}
                 className="hover:text-filmred transition-colors"

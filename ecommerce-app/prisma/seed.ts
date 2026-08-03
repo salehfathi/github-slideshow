@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
+import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
 
@@ -96,15 +97,47 @@ const products = [
   },
 ];
 
+const demoReviews = [
+  { frameNo: 1, rating: 5, comment: "Rock solid. Meter is dead-on and the shutter sounds incredible." },
+  { frameNo: 2, rating: 4, comment: "Perfect for tossing in a bag. Wish the lens was a touch faster." },
+  { frameNo: 4, rating: 5, comment: "My go-to stock for everyday shooting. Never disappoints." },
+  { frameNo: 6, rating: 4, comment: "Great starter kit — the changing bag is a bit small for two hands." },
+];
+
 async function main() {
+  const productIdsByFrameNo = new Map<number, string>();
+
   for (const p of products) {
-    await prisma.product.upsert({
+    const product = await prisma.product.upsert({
       where: { frameNo: p.frameNo },
       update: p,
       create: p,
     });
+    productIdsByFrameNo.set(p.frameNo, product.id);
   }
   console.log(`Seeded ${products.length} products.`);
+
+  const demoUser = await prisma.user.upsert({
+    where: { email: "demo@aperture.co" },
+    update: { password: await bcrypt.hash("demo1234", 10), name: "Demo Shopper" },
+    create: {
+      email: "demo@aperture.co",
+      password: await bcrypt.hash("demo1234", 10),
+      name: "Demo Shopper",
+    },
+  });
+  console.log("Seeded demo login: demo@aperture.co / demo1234");
+
+  for (const r of demoReviews) {
+    const productId = productIdsByFrameNo.get(r.frameNo);
+    if (!productId) continue;
+    await prisma.review.upsert({
+      where: { userId_productId: { userId: demoUser.id, productId } },
+      update: { rating: r.rating, comment: r.comment },
+      create: { userId: demoUser.id, productId, rating: r.rating, comment: r.comment },
+    });
+  }
+  console.log(`Seeded ${demoReviews.length} sample reviews.`);
 }
 
 main()

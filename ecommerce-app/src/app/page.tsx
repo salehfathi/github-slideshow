@@ -1,10 +1,45 @@
 import { prisma } from "@/lib/prisma";
 import ProductCard from "@/components/ProductCard";
+import SearchFilterBar from "@/components/SearchFilterBar";
 
 export const dynamic = "force-dynamic";
 
-export default async function HomePage() {
-  const products = await prisma.product.findMany({ orderBy: { frameNo: "asc" } });
+function average(nums: number[]) {
+  if (nums.length === 0) return null;
+  return nums.reduce((a, b) => a + b, 0) / nums.length;
+}
+
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: { q?: string; category?: string };
+}) {
+  const q = searchParams.q?.trim();
+  const category = searchParams.category?.trim();
+
+  const [rawProducts, categoryRows] = await Promise.all([
+    prisma.product.findMany({
+      where: {
+        ...(category ? { category } : {}),
+        ...(q ? { name: { contains: q } } : {}),
+      },
+      orderBy: { frameNo: "asc" },
+      include: { reviews: { select: { rating: true } } },
+    }),
+    prisma.product.findMany({
+      distinct: ["category"],
+      select: { category: true },
+      orderBy: { category: "asc" },
+    }),
+  ]);
+
+  const categories = categoryRows.map((c) => c.category);
+
+  const products = rawProducts.map(({ reviews, ...rest }) => ({
+    ...rest,
+    avgRating: average(reviews.map((r) => r.rating)),
+    reviewCount: reviews.length,
+  }));
 
   return (
     <div>
@@ -40,11 +75,19 @@ export default async function HomePage() {
           <h2 className="text-2xl">The Catalog</h2>
           <span className="font-mono text-xs text-muted">{products.length} FRAMES SHOT</span>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {products.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
+        <SearchFilterBar categories={categories} activeCategory={category} q={q} />
+
+        {products.length === 0 ? (
+          <p className="font-mono text-sm text-muted py-16 text-center">
+            No frames match that search.
+          </p>
+        ) : (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+            {products.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

@@ -14,6 +14,7 @@ model User {
   password  String
   createdAt DateTime @default(now())
   orders    Order[]
+  reviews   Review[]
 }
 
 model Product {
@@ -26,6 +27,20 @@ model Product {
   stock       Int         @default(50)
   frameNo     Int         @unique
   orderItems  OrderItem[]
+  reviews     Review[]
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  rating    Int
+  comment   String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, productId])
 }
 
 model Order {

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCart } from "./CartContext";
+import StarRating from "./StarRating";
 
 type Product = {
   id: string;
@@ -11,6 +12,8 @@ type Product = {
   imageUrl: string;
   category: string;
   frameNo: number;
+  avgRating?: number | null;
+  reviewCount?: number;
 };
 
 export default function ProductCard({ product }: { product: Product }) {
@@ -38,6 +41,12 @@ export default function ProductCard({ product }: { product: Product }) {
         <Link href={`/products/${product.id}`} className="font-display text-lg leading-snug hover:text-safelight transition-colors">
           {product.name}
         </Link>
+        {typeof product.reviewCount === "number" && product.reviewCount > 0 && (
+          <div className="flex items-center gap-1.5">
+            <StarRating rating={product.avgRating ?? 0} size="text-xs" />
+            <span className="font-mono text-[11px] text-muted">({product.reviewCount})</span>
+          </div>
+        )}
         <div className="mt-auto flex items-center justify-between pt-2">
           <span className="font-mono text-safelight">${product.price.toFixed(2)}</span>
           <button
