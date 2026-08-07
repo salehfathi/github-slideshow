@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Math Solution Grader</title>
+    <style>
+      :root {
+        --bg: #f5f7fb;
+        --card: #ffffff;
+        --ink: #1f2430;
+        --muted: #6b7280;
+        --line: #e3e7ee;
+        --brand: #3b5bdb;
+        --brand-ink: #ffffff;
+        --good: #2f9e44;
+        --bad: #e03131;
+        --warn: #f08c00;
+        --shadow: 0 1px 3px rgba(20, 30, 60, 0.08), 0 8px 24px rgba(20, 30, 60, 0.06);
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.5;
+      }
+      header {
+        padding: 28px 20px 8px;
+        max-width: 1120px;
+        margin: 0 auto;
+      }
+      header h1 { margin: 0 0 4px; font-size: 26px; }
+      header p { margin: 0; color: var(--muted); }
+      main {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 16px 20px 60px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+        align-items: start;
+      }
+      @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        box-shadow: var(--shadow);
+        padding: 20px;
+      }
+      h2 { font-size: 17px; margin: 0 0 12px; }
+      label { display: block; font-weight: 600; font-size: 13px; margin: 14px 0 6px; }
+      .hint { font-weight: 400; color: var(--muted); }
+      input[type="text"], input[type="number"], textarea {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        font: inherit;
+        background: #fbfcfe;
+      }
+      textarea { resize: vertical; min-height: 64px; }
+      input:focus, textarea:focus { outline: 2px solid var(--brand); border-color: transparent; }
+
+      .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
+      .preset-btn {
+        border: 1px solid var(--line); background: #f3f6ff; color: var(--brand);
+        border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px;
+        font-weight: 600; cursor: pointer;
+      }
+      .preset-btn:hover { border-color: var(--brand); }
+
+      .drop {
+        border: 2px dashed var(--line);
+        border-radius: 12px;
+        padding: 18px;
+        text-align: center;
+        color: var(--muted);
+        cursor: pointer;
+        transition: border-color .15s, background .15s;
+      }
+      .drop:hover, .drop.drag { border-color: var(--brand); background: #f3f6ff; }
+
+      .path-row, .step-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: flex-start; }
+      .path-row textarea { flex: 1; }
+      .step-row input[type="text"] { flex: 1; }
+      .step-row .pts { width: 92px; flex: none; }
+      .icon-btn {
+        border: 1px solid var(--line);
+        background: #fff;
+        border-radius: 8px;
+        width: 38px; height: 38px;
+        cursor: pointer;
+        font-size: 18px;
+        color: var(--muted);
+        flex: none;
+      }
+      .icon-btn:hover { border-color: var(--bad); color: var(--bad); }
+      .add-btn {
+        background: none;
+        border: 1px dashed var(--line);
+        color: var(--brand);
+        border-radius: 8px;
+        padding: 8px 12px;
+        cursor: pointer;
+        font: inherit;
+        font-weight: 600;
+      }
+      .add-btn:hover { border-color: var(--brand); background: #f3f6ff; }
+
+      .total-line { color: var(--muted); font-size: 13px; margin-top: 6px; }
+
+      .grade-btn {
+        margin-top: 16px;
+        width: 100%;
+        background: var(--brand);
+        color: var(--brand-ink);
+        border: none;
+        border-radius: 10px;
+        padding: 13px;
+        font-size: 16px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .grade-btn:disabled { opacity: .55; cursor: default; }
+      .secondary-btn {
+        margin-top: 8px; width: 100%;
+        background: #fff; color: var(--brand);
+        border: 1px solid var(--line); border-radius: 10px;
+        padding: 10px; font: inherit; font-weight: 700; cursor: pointer;
+      }
+      .secondary-btn:hover { border-color: var(--brand); }
+      .secondary-btn:disabled { opacity: .5; cursor: default; }
+
+      /* Submission cards */
+      .subs { display: flex; flex-direction: column; gap: 12px; }
+      .sub {
+        border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: #fbfcfe;
+      }
+      .sub-head { display: flex; gap: 12px; align-items: flex-start; }
+      .sub-head img { width: 84px; height: 84px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); flex: none; }
+      .sub-meta { flex: 1; min-width: 0; }
+      .sub-meta input { margin-bottom: 6px; }
+      .sub-file { font-size: 12px; color: var(--muted); word-break: break-all; }
+      .sub-result { margin-top: 10px; }
+      .empty { color: var(--muted); text-align: center; padding: 30px 10px; }
+
+      .score-band {
+        display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+        padding: 10px 12px; border-radius: 10px; background: #eef3ff; margin-bottom: 10px;
+      }
+      .score-band .big { font-size: 26px; font-weight: 800; }
+      .score-band .pct { color: var(--muted); font-weight: 600; }
+      .chip {
+        display: inline-block; padding: 3px 10px; border-radius: 999px;
+        font-size: 12px; font-weight: 700; letter-spacing: .02em;
+      }
+      .chip.none { background: #e6fcf5; color: var(--good); }
+      .chip.err { background: #fff0f0; color: var(--bad); }
+      .feedback {
+        background: #fffbeb; border: 1px solid #ffe8a3; color: #7a5b00;
+        padding: 10px 12px; border-radius: 10px; margin: 10px 0; font-size: 14px;
+      }
+      .diverge {
+        background: #fff5f5; border: 1px solid #ffd0d0; color: #8a1f1f;
+        padding: 10px 12px; border-radius: 10px; margin: 10px 0; font-size: 13px;
+      }
+      table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 13px; }
+      th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+      th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+      td.pts { white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
+      .ok { color: var(--good); font-weight: 700; }
+      .no { color: var(--bad); font-weight: 700; }
+      details { margin-top: 10px; }
+      summary { cursor: pointer; font-weight: 600; color: var(--muted); font-size: 13px; }
+      pre.transcript {
+        white-space: pre-wrap; background: #f8fafc; border: 1px solid var(--line);
+        border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-top: 8px;
+      }
+      .row-actions { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+      .link-btn {
+        background: none; border: 1px solid var(--line); border-radius: 8px;
+        padding: 6px 10px; font: inherit; font-size: 13px; font-weight: 600;
+        color: var(--brand); cursor: pointer;
+      }
+      .link-btn:hover { border-color: var(--brand); }
+      .error-box { background: #fff0f0; border: 1px solid #ffc9c9; color: var(--bad); padding: 10px 12px; border-radius: 10px; font-size: 13px; }
+      .spinner {
+        width: 20px; height: 20px; border: 3px solid var(--line); border-top-color: var(--brand);
+        border-radius: 50%; animation: spin .8s linear infinite; display: inline-block; vertical-align: middle;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .progress { color: var(--muted); font-size: 13px; text-align: center; margin-top: 8px; min-height: 18px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Math Solution Grader</h1>
+      <p>Set an answer key and rubric, upload one or more photos of handwritten solutions, and Claude reads the work, finds where each student diverges, classifies the error, scores it, and writes a sentence of feedback. Download a report for any submission.</p>
+    </header>
+
+    <main>
+      <!-- ANSWER KEY -->
+      <section class="card">
+        <h2>Answer key &amp; rubric</h2>
+
+        <label>Start from an example <span class="hint">(optional — fills the fields below)</span></label>
+        <div class="presets" id="presets"></div>
+
+        <label>Problem <span class="hint">(optional)</span></label>
+        <textarea id="problem" placeholder="e.g. Solve for x:  3(x − 4) = 2x + 5"></textarea>
+
+        <label>Correct final answer</label>
+        <input type="text" id="answer" placeholder="e.g. x = 17" />
+
+        <label>Acceptable solution paths <span class="hint">(2–3 recommended)</span></label>
+        <div id="paths"></div>
+        <button class="add-btn" id="addPath" type="button">+ Add path</button>
+
+        <label style="margin-top:18px">Rubric &amp; points per step</label>
+        <div id="steps"></div>
+        <button class="add-btn" id="addStep" type="button">+ Add step</button>
+        <div class="total-line" id="totalLine">Total: 0 points across 0 steps</div>
+      </section>
+
+      <!-- SUBMISSIONS -->
+      <section class="card">
+        <h2>Student submissions</h2>
+        <div id="drop" class="drop">Click to upload or drop photos here — one or many (PNG, JPG, GIF, WebP)</div>
+        <input type="file" id="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden multiple />
+
+        <div class="subs" id="subs" style="margin-top:14px">
+          <div class="empty" id="subsEmpty">No photos yet. Add one or more above to grade a whole set at once.</div>
+        </div>
+
+        <button class="grade-btn" id="grade" type="button">Grade all</button>
+        <button class="secondary-btn" id="downloadAll" type="button" disabled>Download all reports</button>
+        <div class="progress" id="progress"></div>
+      </section>
+    </main>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+      let subId = 0;
+      const submissions = []; // { id, name, dataUrl, fileName, grade, el, resultEl, nameInput }
+
+      // ---------- Presets ----------
+      const PRESETS = [
+        {
+          label: "Linear equation",
+          problem: "Solve for x:  3(x − 4) = 2x + 5",
+          answer: "x = 17",
+          paths: [
+            "Distribute the 3:  3x − 12 = 2x + 5.\nSubtract 2x from both sides:  x − 12 = 5.\nAdd 12 to both sides:  x = 17.",
+            "3(x − 4) = 2x + 5  →  3x − 12 = 2x + 5  →  3x − 2x = 5 + 12  →  x = 17.",
+          ],
+          steps: [
+            ["Distribute the 3 across (x − 4) correctly", 2],
+            ["Collect the variable terms on one side", 2],
+            ["Move the constant to isolate x", 2],
+            ["State the final answer x = 17", 2],
+          ],
+        },
+        {
+          label: "Distributing a negative",
+          problem: "Simplify:  5 − 2(3x − 4)",
+          answer: "13 − 6x",
+          paths: [
+            "Distribute −2 across both terms:  5 − 6x + 8.\nCombine like terms:  13 − 6x.",
+            "5 − 2(3x − 4) = 5 − 6x + 8 = 13 − 6x.",
+          ],
+          steps: [
+            ["Distribute −2 across BOTH terms (−6x and +8)", 3],
+            ["Combine the constant terms (5 + 8)", 2],
+            ["Write the simplified expression 13 − 6x", 1],
+          ],
+        },
+        {
+          label: "Order of operations",
+          problem: "Evaluate:  4 + 3 × 2²",
+          answer: "16",
+          paths: [
+            "Exponent first:  2² = 4.\nThen multiply:  3 × 4 = 12.\nThen add:  4 + 12 = 16.",
+            "4 + 3 × 2²  =  4 + 3 × 4  =  4 + 12  =  16.",
+          ],
+          steps: [
+            ["Evaluate the exponent 2² = 4 first", 2],
+            ["Multiply 3 × 4 before adding", 2],
+            ["Add to reach 16", 1],
+          ],
+        },
+      ];
+
+      const presetsEl = $("presets");
+      PRESETS.forEach((p) => {
+        const b = document.createElement("button");
+        b.className = "preset-btn";
+        b.type = "button";
+        b.textContent = p.label;
+        b.onclick = () => applyPreset(p);
+        presetsEl.appendChild(b);
+      });
+
+      function applyPreset(p) {
+        $("problem").value = p.problem;
+        $("answer").value = p.answer;
+        pathsEl.innerHTML = "";
+        p.paths.forEach((path) => addPath(path));
+        stepsEl.innerHTML = "";
+        p.steps.forEach(([d, pts]) => addStep(d, pts));
+        updateTotal();
+      }
+
+      // ---------- Multi-image upload ----------
+      const drop = $("drop"), fileInput = $("file");
+      drop.addEventListener("click", () => fileInput.click());
+      ["dragover", "dragenter"].forEach((e) =>
+        drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.add("drag"); }));
+      ["dragleave", "drop"].forEach((e) =>
+        drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.remove("drag"); }));
+      drop.addEventListener("drop", (ev) => { ev.preventDefault(); [...ev.dataTransfer.files].forEach(addFile); });
+      fileInput.addEventListener("change", () => { [...fileInput.files].forEach(addFile); fileInput.value = ""; });
+
+      function addFile(file) {
+        if (!file.type.startsWith("image/")) return;
+        const reader = new FileReader();
+        reader.onload = () => addSubmission(file.name, reader.result);
+        reader.readAsDataURL(file);
+      }
+
+      const subsEl = $("subs");
+      function addSubmission(fileName, dataUrl) {
+        const id = ++subId;
+        const sub = { id, name: "", dataUrl, fileName, grade: null };
+
+        const el = document.createElement("div");
+        el.className = "sub";
+
+        const head = document.createElement("div");
+        head.className = "sub-head";
+        const img = document.createElement("img");
+        img.src = dataUrl; img.alt = fileName;
+        const meta = document.createElement("div");
+        meta.className = "sub-meta";
+        const nameInput = document.createElement("input");
+        nameInput.type = "text";
+        nameInput.placeholder = "Student name / label (optional)";
+        nameInput.oninput = () => { sub.name = nameInput.value; };
+        const fileLine = document.createElement("div");
+        fileLine.className = "sub-file";
+        fileLine.textContent = fileName;
+        meta.append(nameInput, fileLine);
+        const del = document.createElement("button");
+        del.className = "icon-btn"; del.textContent = "×"; del.title = "Remove";
+        del.onclick = () => {
+          const i = submissions.indexOf(sub);
+          if (i >= 0) submissions.splice(i, 1);
+          el.remove();
+          refreshState();
+        };
+        head.append(img, meta, del);
+
+        const resultEl = document.createElement("div");
+        resultEl.className = "sub-result";
+
+        el.append(head, resultEl);
+        subsEl.appendChild(el);
+
+        sub.el = el; sub.resultEl = resultEl; sub.nameInput = nameInput;
+        submissions.push(sub);
+        refreshState();
+      }
+
+      function refreshState() {
+        $("subsEmpty").style.display = submissions.length ? "none" : "block";
+        const anyGraded = submissions.some((s) => s.grade);
+        $("downloadAll").disabled = !anyGraded;
+      }
+
+      // ---------- Paths ----------
+      const pathsEl = $("paths");
+      function addPath(value = "") {
+        const row = document.createElement("div");
+        row.className = "path-row";
+        const ta = document.createElement("textarea");
+        ta.placeholder = "Describe one acceptable way to reach the answer, step by step.";
+        ta.value = value;
+        const del = document.createElement("button");
+        del.className = "icon-btn"; del.textContent = "×"; del.title = "Remove path";
+        del.onclick = () => row.remove();
+        row.append(ta, del);
+        pathsEl.appendChild(row);
+      }
+      $("addPath").onclick = () => addPath();
+
+      // ---------- Steps ----------
+      const stepsEl = $("steps");
+      function addStep(description = "", points = "") {
+        const row = document.createElement("div");
+        row.className = "step-row";
+        const desc = document.createElement("input");
+        desc.type = "text"; desc.placeholder = "What this step should show"; desc.value = description;
+        const pts = document.createElement("input");
+        pts.type = "number"; pts.min = "0"; pts.step = "0.5"; pts.className = "pts";
+        pts.placeholder = "pts"; pts.value = points; pts.oninput = updateTotal;
+        const del = document.createElement("button");
+        del.className = "icon-btn"; del.textContent = "×"; del.title = "Remove step";
+        del.onclick = () => { row.remove(); updateTotal(); };
+        row.append(desc, pts, del);
+        stepsEl.appendChild(row);
+        updateTotal();
+      }
+      $("addStep").onclick = () => addStep();
+
+      function readSteps() {
+        return [...stepsEl.querySelectorAll(".step-row")].map((r) => {
+          const [desc, pts] = r.querySelectorAll("input");
+          return { description: desc.value.trim(), points: parseFloat(pts.value) };
+        });
+      }
+      function updateTotal() {
+        const s = readSteps().filter((x) => x.description && Number.isFinite(x.points));
+        const total = s.reduce((a, b) => a + b.points, 0);
+        $("totalLine").textContent = `Total: ${total} point${total === 1 ? "" : "s"} across ${s.length} step${s.length === 1 ? "" : "s"}`;
+      }
+
+      // Seed with two path boxes and three step rows.
+      addPath(); addPath();
+      addStep(); addStep(); addStep();
+
+      // ---------- Grading ----------
+      $("grade").addEventListener("click", gradeAll);
+
+      function readAnswerKey() {
+        const answer = $("answer").value.trim();
+        const solutionPaths = [...pathsEl.querySelectorAll("textarea")].map((t) => t.value.trim()).filter(Boolean);
+        const rubric = readSteps().filter((s) => s.description && Number.isFinite(s.points));
+        return { problem: $("problem").value.trim(), answer, solutionPaths, rubric };
+      }
+
+      async function gradeAll() {
+        const key = readAnswerKey();
+        if (!submissions.length) return setProgress("Add at least one photo to grade.", true);
+        if (!key.answer) return setProgress("Enter the correct answer first.", true);
+        if (!key.solutionPaths.length) return setProgress("Add at least one acceptable solution path.", true);
+        if (!key.rubric.length) return setProgress("Add at least one rubric step with points.", true);
+
+        const btn = $("grade");
+        btn.disabled = true;
+        let done = 0;
+        for (const sub of submissions) {
+          setProgress(`Grading ${done + 1} of ${submissions.length}${sub.name ? " — " + sub.name : ""}…`);
+          sub.resultEl.innerHTML = '<div class="empty" style="padding:14px"><span class="spinner"></span> Reading the handwriting…</div>';
+          try {
+            const resp = await fetch("/api/grade", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                imageDataUrl: sub.dataUrl,
+                problem: key.problem,
+                correctAnswer: key.answer,
+                solutionPaths: key.solutionPaths,
+                rubric: key.rubric,
+              }),
+            });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.error || "Grading failed.");
+            sub.grade = data.grade;
+            sub.answerKey = key;
+            renderResult(sub);
+          } catch (e) {
+            sub.grade = null;
+            sub.resultEl.innerHTML = `<div class="error-box">${escapeHtml(e.message)}</div>`;
+          }
+          done++;
+          refreshState();
+        }
+        setProgress(`Done — graded ${done} submission${done === 1 ? "" : "s"}.`);
+        btn.disabled = false;
+      }
+
+      function setProgress(msg, isError) {
+        const p = $("progress");
+        p.textContent = msg;
+        p.style.color = isError ? "var(--bad)" : "var(--muted)";
+      }
+
+      function renderResult(sub) {
+        const g = sub.grade;
+        const possible = g.total_points_possible || 0;
+        const awarded = g.total_points_awarded || 0;
+        const pct = possible > 0 ? Math.round((awarded / possible) * 100) : 0;
+        const isNone = g.error_classification === "none";
+
+        const rows = (g.steps || []).map((s) => `
+          <tr>
+            <td>${s.step_number}</td>
+            <td>
+              <div>${escapeHtml(s.rubric_description)}</div>
+              <div class="hint" style="margin-top:2px">${escapeHtml(s.student_work)}</div>
+            </td>
+            <td>${s.is_correct ? '<span class="ok">✓</span>' : '<span class="no">✗</span>'}</td>
+            <td class="pts">${fmt(s.points_awarded)} / ${fmt(s.points_possible)}</td>
+          </tr>`).join("");
+
+        const diverge = g.divergence && g.divergence.occurred
+          ? `<div class="diverge"><strong>Diverges at step ${g.divergence.step_number}:</strong> ${escapeHtml(g.divergence.explanation)}</div>`
+          : `<div class="diverge" style="background:#e6fcf5;border-color:#63e6be;color:#0b7285"><strong>No divergence:</strong> ${escapeHtml((g.divergence && g.divergence.explanation) || "The student followed an acceptable path throughout.")}</div>`;
+
+        sub.resultEl.innerHTML = `
+          <div class="score-band">
+            <span class="big">${fmt(awarded)} / ${fmt(possible)}</span>
+            <span class="pct">${pct}%</span>
+            <span style="margin-left:auto" class="chip ${isNone ? "none" : "err"}">${escapeHtml(g.error_classification)}</span>
+          </div>
+          <div class="feedback">💬 ${escapeHtml(g.feedback)}</div>
+          <details>
+            <summary>Show step-by-step breakdown &amp; transcription</summary>
+            ${diverge}
+            <table>
+              <thead><tr><th>#</th><th>Step</th><th>OK</th><th>Points</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+            <pre class="transcript">${escapeHtml(g.transcription)}</pre>
+          </details>
+          <div class="row-actions">
+            <button class="link-btn" type="button">⬇ Download report</button>
+          </div>`;
+        sub.resultEl.querySelector(".link-btn").onclick = () => downloadReport(sub);
+      }
+
+      // ---------- Reports ----------
+      function reportSection(sub) {
+        const g = sub.grade;
+        const key = sub.answerKey || {};
+        const possible = g.total_points_possible || 0;
+        const awarded = g.total_points_awarded || 0;
+        const pct = possible > 0 ? Math.round((awarded / possible) * 100) : 0;
+        const isNone = g.error_classification === "none";
+        const title = sub.name || sub.fileName || "Submission";
+
+        const rows = (g.steps || []).map((s) => `
+          <tr>
+            <td>${s.step_number}</td>
+            <td><strong>${escapeHtml(s.rubric_description)}</strong><br><span class="muted">${escapeHtml(s.student_work)}</span></td>
+            <td>${s.is_correct ? "✓" : "✗"}</td>
+            <td class="num">${fmt(s.points_awarded)} / ${fmt(s.points_possible)}</td>
+          </tr>`).join("");
+
+        const diverge = g.divergence && g.divergence.occurred
+          ? `<p class="diverge"><strong>Diverges at step ${g.divergence.step_number}:</strong> ${escapeHtml(g.divergence.explanation)}</p>`
+          : `<p class="diverge ok"><strong>No divergence.</strong> ${escapeHtml((g.divergence && g.divergence.explanation) || "The student followed an acceptable path throughout.")}</p>`;
+
+        const paths = (key.solutionPaths || []).map((p, i) =>
+          `<p class="muted"><strong>Acceptable path ${i + 1}:</strong><br>${escapeHtml(p).replace(/\n/g, "<br>")}</p>`).join("");
+
+        return `
+          <section class="report">
+            <h2>${escapeHtml(title)}</h2>
+            <div class="band">
+              <span class="score">${fmt(awarded)} / ${fmt(possible)}</span>
+              <span class="pct">${pct}%</span>
+              <span class="chip ${isNone ? "none" : "err"}">${escapeHtml(g.error_classification)}</span>
+            </div>
+            <p class="feedback">💬 ${escapeHtml(g.feedback)}</p>
+            ${key.problem ? `<p class="muted"><strong>Problem:</strong> ${escapeHtml(key.problem)}</p>` : ""}
+            ${key.answer ? `<p class="muted"><strong>Correct answer:</strong> ${escapeHtml(key.answer)}</p>` : ""}
+            ${diverge}
+            <img class="work" src="${sub.dataUrl}" alt="student work" />
+            <table>
+              <thead><tr><th>#</th><th>Step</th><th>OK</th><th>Points</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+            <h3>What was read from the handwriting</h3>
+            <pre>${escapeHtml(g.transcription)}</pre>
+            <details><summary>Answer key used</summary>${paths}</details>
+          </section>`;
+      }
+
+      function reportDocument(inner, heading) {
+        return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>${escapeHtml(heading)}</title>
+<style>
+  body { font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; color: #1f2430; max-width: 780px; margin: 0 auto; padding: 32px 20px; }
+  h1 { font-size: 22px; } h2 { font-size: 18px; margin-top: 0; } h3 { font-size: 14px; color: #6b7280; }
+  .report { border: 1px solid #e3e7ee; border-radius: 12px; padding: 20px; margin-bottom: 24px; }
+  .band { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: #eef3ff; padding: 10px 14px; border-radius: 10px; }
+  .score { font-size: 26px; font-weight: 800; } .pct { color: #6b7280; font-weight: 600; }
+  .chip { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .chip.none { background: #e6fcf5; color: #2f9e44; } .chip.err { background: #fff0f0; color: #e03131; }
+  .feedback { background: #fffbeb; border: 1px solid #ffe8a3; color: #7a5b00; padding: 10px 12px; border-radius: 10px; }
+  .diverge { background: #fff5f5; border: 1px solid #ffd0d0; color: #8a1f1f; padding: 10px 12px; border-radius: 10px; }
+  .diverge.ok { background: #e6fcf5; border-color: #63e6be; color: #0b7285; }
+  .muted { color: #6b7280; }
+  img.work { max-width: 100%; border: 1px solid #e3e7ee; border-radius: 8px; margin: 8px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #e3e7ee; vertical-align: top; }
+  td.num { text-align: right; white-space: nowrap; }
+  pre { white-space: pre-wrap; background: #f8fafc; border: 1px solid #e3e7ee; border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+</style></head><body>
+<h1>Math Solution Grader — ${escapeHtml(heading)}</h1>
+${inner}
+</body></html>`;
+      }
+
+      function download(filename, html) {
+        const blob = new Blob([html], { type: "text/html" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function slug(s) {
+        return (s || "report").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "report";
+      }
+
+      function downloadReport(sub) {
+        if (!sub.grade) return;
+        const name = sub.name || sub.fileName || "submission";
+        download(`report-${slug(name)}.html`, reportDocument(reportSection(sub), name));
+      }
+
+      $("downloadAll").addEventListener("click", () => {
+        const graded = submissions.filter((s) => s.grade);
+        if (!graded.length) return;
+        const inner = graded.map(reportSection).join("\n");
+        download("math-grader-reports.html", reportDocument(inner, `${graded.length} submissions`));
+      });
+
+      // ---------- Helpers ----------
+      function fmt(n) {
+        const v = Number(n);
+        return Number.isInteger(v) ? String(v) : v.toFixed(1);
+      }
+      function escapeHtml(str) {
+        return String(str ?? "").replace(/[&<>"']/g, (c) =>
+          ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      }
+    </script>
+  </body>
+</html>
