@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Signed Runner</title>
+<style>
+  :root {
+    --void: #12141c;
+    --void-2: #1b1e2b;
+    --cool: #2a4a63;
+    --warm: #5a3a2a;
+    --line: #e8e2d0;
+    --runner: #ffd23f;
+    --target: #58e07a;
+    --bad: #ff5a5a;
+    --ink: #f4f2ec;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: var(--void);
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-user-select: none; user-select: none;
+    touch-action: manipulation;
+  }
+
+  #stage {
+    position: relative;
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column;
+    background: radial-gradient(ellipse at 50% 40%, var(--void-2) 0%, var(--void) 70%);
+  }
+
+  /* ---------- HUD (moves remaining, pips) ---------- */
+  #hud {
+    display: flex; justify-content: center; align-items: center;
+    gap: 14px;
+    padding: 22px 0 10px;
+    z-index: 10;
+  }
+  .pip {
+    width: 18px; height: 18px; border-radius: 50%;
+    background: transparent;
+    border: 2px solid var(--ink);
+    transition: background .25s ease, transform .25s ease, border-color .25s ease;
+  }
+  .pip.filled { background: var(--ink); }
+  .pip.spent { transform: scale(0.7); opacity: .35; border-color: #888; }
+
+  /* ---------- WORLD ---------- */
+  #world {
+    position: relative;
+    flex: 1;
+    display: flex; align-items: center; justify-content: center;
+    perspective: 900px;
+  }
+  #diorama {
+    position: relative;
+    width: min(92vw, 900px);
+    height: min(50vh, 420px);
+    transform: rotateX(28deg);
+    transform-style: preserve-3d;
+    transition: transform .4s ease;
+  }
+  #diorama.win-push { transform: rotateX(28deg) scale(1.06); }
+
+  #platform {
+    position: absolute;
+    left: 2%; right: 2%; top: 58%; height: 30%;
+    border-radius: 18px;
+    background: linear-gradient(90deg, var(--cool) 0%, var(--cool) 46%, var(--warm) 54%, var(--warm) 100%);
+    box-shadow: 0 30px 60px rgba(0,0,0,.55), inset 0 0 0 2px rgba(255,255,255,.06);
+    filter: saturate(1);
+  }
+
+  #line-track {
+    position: absolute;
+    left: 4%; right: 4%; top: 52%;
+    height: 10px;
+    display: flex;
+    z-index: 3;
+  }
+
+  .tile {
+    position: relative;
+    flex: 1;
+    height: 100%;
+    background: var(--line);
+    margin: 0 2px;
+    border-radius: 3px;
+    box-shadow: 0 6px 10px rgba(0,0,0,.35);
+    transition: filter .3s ease, transform .12s ease;
+  }
+  .tile .num {
+    position: absolute;
+    top: 20px; left: 50%; transform: translateX(-50%);
+    font-size: 16px; font-weight: 800; color: #ffffff;
+    font-variant-numeric: tabular-nums;
+    font-family: 'Courier New', ui-monospace, monospace;
+    background: rgba(10,10,16,.62);
+    border: 1px solid rgba(255,255,255,.14);
+    padding: 3px 8px;
+    border-radius: 8px;
+    line-height: 1;
+    white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(0,0,0,.4);
+    transition: color .15s ease, transform .15s ease, background .15s ease, box-shadow .15s ease, font-size .15s ease;
+  }
+  .tile.target-tile .num {
+    background: rgba(6,30,14,.7);
+    border-color: rgba(255,255,255,.3);
+  }
+  .tile .num.current-num {
+    color: #26210a;
+    background: var(--runner);
+    border-color: rgba(255,255,255,.6);
+    font-size: 19px;
+    transform: translateX(-50%) translateY(-3px);
+    box-shadow: 0 0 16px 2px rgba(255,210,63,.85), 0 2px 8px rgba(0,0,0,.5);
+  }
+  .tile.target-tile {
+    background: var(--target);
+    box-shadow: 0 0 0 2px rgba(88,224,122,.5), 0 0 22px rgba(88,224,122,.55);
+  }
+  .tile.target-tile.win-flash {
+    animation: flashWin .5s ease-in-out 3;
+  }
+  @keyframes flashWin {
+    0%, 100% { filter: brightness(1); }
+    50% { filter: brightness(2.2); }
+  }
+  .tile.step-hit { animation: tileBob .12s ease; }
+  @keyframes tileBob {
+    0% { transform: translateY(0); }
+    40% { transform: translateY(3px) scaleY(.85); }
+    100% { transform: translateY(0); }
+  }
+
+  /* zero marker: the load-bearing asset */
+  #zero-marker {
+    position: absolute;
+    top: -34px;
+    width: 6px;
+    height: 78px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: linear-gradient(180deg, #fff8dc 0%, #ffd23f 55%, transparent 100%);
+    box-shadow: 0 0 18px 4px rgba(255, 210, 63, .65);
+    border-radius: 3px;
+    z-index: 4;
+  }
+  #zero-marker::after {
+    content: '';
+    position: absolute;
+    bottom: -6px; left: 50%; transform: translateX(-50%);
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,210,63,.9), rgba(255,210,63,0) 70%);
+  }
+
+  /* runner */
+  #runner {
+    position: absolute;
+    top: 52%;
+    width: 34px; height: 34px;
+    margin-left: -17px;
+    margin-top: -34px;
+    z-index: 5;
+    transition: left .001s linear;
+    will-change: left, transform;
+  }
+  #runner .body {
+    position: relative;
+    width: 100%; height: 100%;
+    background: var(--runner);
+    clip-path: polygon(50% 0%, 85% 30%, 78% 100%, 22% 100%, 15% 30%);
+    box-shadow: 0 8px 14px rgba(0,0,0,.5);
+    transition: transform .15s ease;
+  }
+  #runner .face {
+    position: absolute;
+    top: 26%; left: 60%;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #2a2410;
+  }
+  #runner.facing-left .face { left: 24%; }
+  #runner.walking .body { animation: squash .12s ease; }
+  @keyframes squash {
+    0% { transform: scaleY(1); }
+    45% { transform: scaleY(.8) scaleX(1.15); }
+    100% { transform: scaleY(1); }
+  }
+  #runner.mirroring .body { animation: crouchArc .55s cubic-bezier(.4,0,.2,1); }
+  @keyframes crouchArc {
+    0% { transform: scaleY(1); }
+    18% { transform: scaleY(.7) scaleX(1.2); }
+    50% { transform: scaleY(1.15) scaleX(.85) rotateY(90deg); }
+    100% { transform: scaleY(1) rotateY(180deg); }
+  }
+  #runner.falling { animation: fallDown .4s ease-in forwards; }
+  @keyframes fallDown {
+    to { transform: translateY(160px) rotate(35deg); opacity: 0; }
+  }
+
+  .dust {
+    position: absolute;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: rgba(244,242,236,.6);
+    pointer-events: none;
+    animation: dustPuff .3s ease-out forwards;
+  }
+  @keyframes dustPuff {
+    0% { transform: scale(.4) translateY(0); opacity: .8; }
+    100% { transform: scale(1.6) translateY(-6px); opacity: 0; }
+  }
+
+  .impact-ring {
+    position: absolute;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,210,63,.9);
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    animation: ringOut .4s ease-out forwards;
+  }
+  @keyframes ringOut {
+    0% { width: 6px; height: 6px; opacity: 1; }
+    100% { width: 60px; height: 60px; opacity: 0; }
+  }
+
+  .confetti {
+    position: absolute;
+    width: 6px; height: 10px;
+    top: 40%;
+    pointer-events: none;
+    animation: confettiFall 900ms ease-in forwards;
+  }
+  @keyframes confettiFall {
+    0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(140px) rotate(340deg); opacity: 0; }
+  }
+
+  /* ---------- HAND ---------- */
+  #hand {
+    display: flex; justify-content: center; align-items: flex-end;
+    gap: 18px;
+    padding: 14px 0 clamp(18px, 4vh, 34px);
+    z-index: 10;
+  }
+  .card {
+    width: 84px; height: 108px;
+    border-radius: 14px;
+    background: linear-gradient(160deg, #232739, #171a24);
+    border: 2px solid rgba(244,242,236,.14);
+    box-shadow: 0 10px 24px rgba(0,0,0,.5);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 700;
+    color: var(--ink);
+    cursor: pointer;
+    transition: transform .1s ease, box-shadow .15s ease, opacity .25s ease, filter .25s ease;
+  }
+  .card:active { transform: scale(0.94); }
+  .card.mirror-card { color: #ffd23f; border-color: rgba(255,210,63,.45); }
+  .card.disabled { opacity: .3; filter: grayscale(1); pointer-events: none; }
+  .card.consumed {
+    animation: consumeCard .35s ease forwards;
+    pointer-events: none;
+  }
+  @keyframes consumeCard {
+    to { transform: translateY(-40px) scale(.7); opacity: 0; }
+  }
+
+  /* wrong-landing feedback */
+  #stage.nudge { animation: nudgeCam .15s ease; }
+  @keyframes nudgeCam {
+    0%, 100% { transform: translateX(0); }
+    50% { transform: translateX(-6px); }
+  }
+  #stage.desat #diorama { filter: saturate(.15); transition: filter .2s ease; }
+  #diorama { filter: saturate(1); }
+
+  #sound-toggle {
+    position: absolute;
+    top: 14px; right: 16px;
+    z-index: 20;
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    border: 1px solid rgba(244,242,236,.25);
+    background: rgba(255,255,255,.05);
+    color: var(--ink);
+    font-size: 15px;
+    cursor: pointer;
+  }
+
+  /* ---------- LEVEL SELECT ---------- */
+  #level-select {
+    position: absolute;
+    top: 14px; left: 16px;
+    z-index: 20;
+    display: flex;
+    gap: 8px;
+  }
+  .level-btn {
+    position: relative;
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    border: 1px solid rgba(244,242,236,.25);
+    background: rgba(255,255,255,.05);
+    color: var(--ink);
+    font-size: 14px; font-weight: 700;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background .15s ease, border-color .15s ease, transform .1s ease;
+  }
+  .level-btn:active { transform: scale(0.92); }
+  .level-btn.active {
+    background: var(--runner);
+    color: #26210a;
+    border-color: #fff;
+  }
+  .level-btn.solved::after {
+    content: '';
+    position: absolute;
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--target);
+    transform: translate(10px, -10px);
+  }
+
+  #level-title {
+    text-align: center;
+    color: rgba(244,242,236,.55);
+    font-size: 12px;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <button id="sound-toggle" title="Toggle sound">🔊</button>
+  <div id="level-select"></div>
+  <div id="hud"></div>
+  <div id="level-title"></div>
+  <div id="world">
+    <div id="diorama">
+      <div id="platform"></div>
+      <div id="line-track"></div>
+      <div id="runner" class="facing-right"><div class="body"><div class="face"></div></div></div>
+    </div>
+  </div>
+  <div id="hand"></div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  /* =========================================================
+     LEVEL DATA  (equivalent of the Unity ScriptableObject array)
+     ========================================================= */
+  const LEVELS = [
+    {
+      title: "Level 1 · Mirror",
+      startPosition: -3,
+      targetPosition: 4,
+      moveLimit: 2,
+      lineMin: -6,
+      lineMax: 6,
+      hand: [
+        { op: "multiply", value: -1, label: "×(−1)" },
+        { op: "add", value: 1, label: "+1" },
+        { op: "add", value: -2, label: "−2" }
+      ]
+    },
+    {
+      title: "Level 2 · Overshoot",
+      startPosition: -5,
+      targetPosition: -3,
+      moveLimit: 3,
+      lineMin: -6,
+      lineMax: 6,
+      hand: [
+        { op: "multiply", value: -1, label: "×(−1)" },
+        { op: "add", value: 4, label: "+4" },
+        { op: "add", value: -4, label: "−4" },
+        { op: "add", value: -1, label: "−1" }
+      ]
+    },
+    {
+      title: "Level 3 · Far Side",
+      startPosition: -4,
+      targetPosition: 2,
+      moveLimit: 3,
+      lineMin: -6,
+      lineMax: 6,
+      hand: [
+        { op: "multiply", value: -1, label: "×(−1)" },
+        { op: "add", value: -5, label: "−5" },
+        { op: "add", value: 3, label: "+3" },
+        { op: "add", value: -3, label: "−3" }
+      ]
+    }
+  ];
+
+  /* =========================================================
+     AUDIO — synthesized, no external asset files needed
+     ========================================================= */
+  let audioCtx = null;
+  let soundOn = true;
+  function ctx() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    return audioCtx;
+  }
+  function tone(freq, dur, { type = "sine", gain = 0.18, glideTo = null, delay = 0 } = {}) {
+    if (!soundOn) return;
+    const c = ctx();
+    const t0 = c.currentTime + delay;
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    if (glideTo) osc.frequency.exponentialRampToValueAtTime(glideTo, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gain, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g).connect(c.destination);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.02);
+  }
+  const SFX = {
+    cardPlay: () => tone(720, 0.12, { type: "triangle", gain: 0.15 }),
+    step: (i) => tone(320 + i * 26, 0.06, { type: "square", gain: 0.09 }),
+    mirror: () => {
+      tone(220, 0.55, { type: "sawtooth", gain: 0.1, glideTo: 880 });
+      tone(1200, 0.18, { type: "sine", gain: 0.12, delay: 0.42 });
+    },
+    win: () => {
+      tone(523.25, 0.22, { type: "triangle", gain: 0.16, delay: 0 });
+      tone(659.25, 0.22, { type: "triangle", gain: 0.16, delay: 0.18 });
+      tone(783.99, 0.4, { type: "triangle", gain: 0.18, delay: 0.36 });
+    },
+    fall: () => tone(360, 0.5, { type: "sine", gain: 0.14, glideTo: 90 })
+  };
+
+  document.getElementById("sound-toggle").addEventListener("click", (e) => {
+    soundOn = !soundOn;
+    e.target.textContent = soundOn ? "🔊" : "🔇";
+  });
+
+  /* =========================================================
+     GAME MANAGER  (state: currentPosition, movesUsed, isResolving)
+     ========================================================= */
+  const hud = document.getElementById("hud");
+  const lineTrack = document.getElementById("line-track");
+  const runnerEl = document.getElementById("runner");
+  const handEl = document.getElementById("hand");
+  const diorama = document.getElementById("diorama");
+  const stage = document.getElementById("stage");
+  const levelSelectEl = document.getElementById("level-select");
+  const levelTitleEl = document.getElementById("level-title");
+
+  let LEVEL = LEVELS[0];
+  let currentLevelIndex = 0;
+  const solvedLevels = new Set();
+  let positions = [];
+
+  let currentPosition, movesUsed, isResolving;
+  let tileEls = [];
+  let cardEls = [];
+
+  function indexOf(n) { return n - LEVEL.lineMin; }
+
+  function recomputePositions() {
+    positions = [];
+    for (let n = LEVEL.lineMin; n <= LEVEL.lineMax; n++) positions.push(n);
+  }
+
+  function buildLevelSelect() {
+    levelSelectEl.innerHTML = "";
+    LEVELS.forEach((lvl, i) => {
+      const btn = document.createElement("div");
+      btn.className = "level-btn" + (i === currentLevelIndex ? " active" : "") + (solvedLevels.has(i) ? " solved" : "");
+      btn.textContent = String(i + 1);
+      btn.title = lvl.title;
+      btn.addEventListener("click", () => {
+        if (isResolving) return;
+        loadLevel(i);
+      });
+      levelSelectEl.appendChild(btn);
+    });
+  }
+
+  function buildLine() {
+    lineTrack.innerHTML = "";
+    tileEls = [];
+    positions.forEach((n) => {
+      const tile = document.createElement("div");
+      tile.className = "tile";
+      if (n === LEVEL.targetPosition) tile.classList.add("target-tile");
+      const num = document.createElement("div");
+      num.className = "num";
+      num.textContent = n === 0 ? "0" : (n > 0 ? "+" + n : String(n));
+      tile.appendChild(num);
+      if (n === 0) {
+        const marker = document.createElement("div");
+        marker.id = "zero-marker";
+        tile.appendChild(marker);
+      }
+      lineTrack.appendChild(tile);
+      tileEls.push(tile);
+    });
+  }
+
+  function tileCenterPercent(n) {
+    const idx = indexOf(n);
+    return ((idx + 0.5) / positions.length) * 100;
+  }
+
+  function highlightCurrentNum(n) {
+    tileEls.forEach((t) => t.querySelector(".num").classList.remove("current-num"));
+    const idx = indexOf(n);
+    if (tileEls[idx]) tileEls[idx].querySelector(".num").classList.add("current-num");
+  }
+
+  function placeRunner(n, instant) {
+    const pct = tileCenterPercent(n);
+    runnerEl.style.left = pct + "%";
+    highlightCurrentNum(n);
+    if (instant) {
+      runnerEl.style.transitionDuration = "0s";
+      requestAnimationFrame(() => { runnerEl.style.transitionDuration = ""; });
+    }
+  }
+
+  function buildHUD() {
+    hud.innerHTML = "";
+    for (let i = 0; i < LEVEL.moveLimit; i++) {
+      const pip = document.createElement("div");
+      pip.className = "pip filled";
+      hud.appendChild(pip);
+    }
+  }
+  function updateHUD() {
+    const pips = hud.querySelectorAll(".pip");
+    pips.forEach((p, i) => {
+      p.classList.toggle("spent", i < movesUsed);
+    });
+  }
+
+  function buildHand() {
+    handEl.innerHTML = "";
+    cardEls = LEVEL.hand.map((card, i) => {
+      const el = document.createElement("div");
+      el.className = "card" + (card.op === "multiply" ? " mirror-card" : "");
+      el.textContent = card.label;
+      el.dataset.used = "false";
+      el.addEventListener("click", () => onCardClicked(card, el));
+      handEl.appendChild(el);
+      return el;
+    });
+  }
+
+  function enableRemainingCards() {
+    cardEls.forEach((c) => {
+      if (c.dataset.used !== "true") c.classList.remove("disabled");
+    });
+  }
+
+  function spawnDust(pct) {
+    const d = document.createElement("div");
+    d.className = "dust";
+    d.style.left = pct + "%";
+    d.style.top = "60%";
+    diorama.appendChild(d);
+    setTimeout(() => d.remove(), 320);
+  }
+
+  function spawnImpactRing(pct) {
+    const r = document.createElement("div");
+    r.className = "impact-ring";
+    r.style.left = pct + "%";
+    r.style.top = "52%";
+    diorama.appendChild(r);
+    setTimeout(() => r.remove(), 420);
+  }
+
+  function spawnConfetti(targetPct) {
+    const colors = ["#ffd23f", "#58e07a", "#ff5a5a", "#6fb7ff", "#f4f2ec"];
+    for (let i = 0; i < 24; i++) {
+      const c = document.createElement("div");
+      c.className = "confetti";
+      c.style.left = (targetPct - 5 + Math.random() * 10) + "%";
+      c.style.background = colors[i % colors.length];
+      c.style.animationDelay = (Math.random() * 0.15) + "s";
+      diorama.appendChild(c);
+      setTimeout(() => c.remove(), 1100);
+    }
+  }
+
+  function apply(card, pos) {
+    if (card.op === "add") return pos + card.value;
+    if (card.op === "multiply") return pos * card.value;
+    return pos;
+  }
+
+  function sleep(ms) { return new Promise((res) => setTimeout(res, ms)); }
+
+  async function walkAnimation(from, to) {
+    const step = from < to ? 1 : -1;
+    let pos = from;
+    let i = 0;
+    runnerEl.classList.toggle("facing-left", step < 0);
+    while (pos !== to) {
+      pos += step;
+      i++;
+      placeRunner(pos, false);
+      runnerEl.classList.add("walking");
+      SFX.step(i);
+      const idx = indexOf(pos);
+      if (tileEls[idx]) {
+        tileEls[idx].classList.remove("step-hit");
+        void tileEls[idx].offsetWidth;
+        tileEls[idx].classList.add("step-hit");
+      }
+      spawnDust(tileCenterPercent(pos));
+      await sleep(120);
+    }
+    runnerEl.classList.remove("walking");
+  }
+
+  async function mirrorAnimation(from, to) {
+    SFX.mirror();
+    runnerEl.classList.add("mirroring");
+    // anticipation crouch
+    await sleep(100);
+    // arc: move via CSS with an eased path, apex over zero
+    runnerEl.style.transitionDuration = ".45s";
+    runnerEl.style.transitionTimingFunction = "cubic-bezier(.3,-0.2,.3,1.2)";
+    placeRunner(to, false);
+    await sleep(450);
+    runnerEl.style.transitionDuration = "";
+    runnerEl.style.transitionTimingFunction = "";
+    runnerEl.classList.remove("mirroring");
+    runnerEl.classList.toggle("facing-left", to < from);
+    spawnImpactRing(tileCenterPercent(to));
+  }
+
+  async function loseFall() {
+    SFX.fall();
+    stage.classList.add("nudge", "desat");
+    runnerEl.classList.add("falling");
+    await sleep(400);
+    resetLevel();
+  }
+
+  async function loseOutOfMoves() {
+    stage.classList.add("nudge", "desat");
+    await sleep(500);
+    resetLevel();
+  }
+
+  async function win() {
+    SFX.win();
+    diorama.classList.add("win-push");
+    const idx = indexOf(LEVEL.targetPosition);
+    tileEls[idx].classList.add("win-flash");
+    spawnConfetti(tileCenterPercent(LEVEL.targetPosition));
+    solvedLevels.add(currentLevelIndex);
+    buildLevelSelect();
+    // small hop
+    runnerEl.style.transitionDuration = ".15s";
+    runnerEl.style.transform = "translateY(-14px)";
+    await sleep(150);
+    runnerEl.style.transform = "translateY(0)";
+    await sleep(150);
+    runnerEl.style.transitionDuration = "";
+    await sleep(1400);
+    loadLevel((currentLevelIndex + 1) % LEVELS.length);
+  }
+
+  function resetLevel() {
+    loadLevel(currentLevelIndex);
+  }
+
+  function loadLevel(index) {
+    currentLevelIndex = index;
+    LEVEL = LEVELS[index];
+    recomputePositions();
+
+    stage.classList.remove("nudge", "desat");
+    diorama.classList.remove("win-push");
+    runnerEl.classList.remove("falling", "walking", "mirroring", "facing-left");
+    runnerEl.style.transform = "";
+    runnerEl.style.transitionDuration = "";
+    runnerEl.style.transitionTimingFunction = "";
+
+    buildLine();
+    buildHUD();
+    buildHand();
+    buildLevelSelect();
+    levelTitleEl.textContent = LEVEL.title;
+
+    currentPosition = LEVEL.startPosition;
+    movesUsed = 0;
+    isResolving = false;
+    placeRunner(currentPosition, true);
+    updateHUD();
+  }
+
+  async function onCardClicked(card, el) {
+    if (isResolving) return;
+    isResolving = true;
+    SFX.cardPlay();
+    el.dataset.used = "true";
+    el.classList.add("consumed");
+    cardEls.forEach((c) => c.classList.add("disabled"));
+
+    const previous = currentPosition;
+    currentPosition = apply(card, currentPosition);
+    movesUsed++;
+    updateHUD();
+
+    if (card.op === "multiply") {
+      await mirrorAnimation(previous, currentPosition);
+    } else {
+      await walkAnimation(previous, currentPosition);
+    }
+
+    if (currentPosition < LEVEL.lineMin || currentPosition > LEVEL.lineMax) {
+      await loseFall();
+    } else if (currentPosition === LEVEL.targetPosition) {
+      await win();
+    } else if (movesUsed >= LEVEL.moveLimit) {
+      await loseOutOfMoves();
+    } else {
+      isResolving = false;
+      enableRemainingCards();
+    }
+  }
+
+  /* =========================================================
+     INIT
+     ========================================================= */
+  function init() {
+    loadLevel(0);
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
